@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tienda 3D</title>
+<meta name="description" content="Productos impresos en 3D: juguetes, regalos, deco y personalizados.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tienda.css">
+<style id="accentStyle"></style>
+</head>
+<body>
+<div id="demoBar" class="demo-bar" hidden>Modo demo: estos productos son de ejemplo. Configurá tu Google Sheet en <code>config.js</code> para ver los tuyos.</div>
+<div id="announce" class="announce" hidden></div>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="#/" id="brand"><span class="brand-mark" aria-hidden="true">3D</span><span id="brandName">Tienda 3D</span></a>
+    <form class="search" id="searchForm" role="search">
+      <input type="search" name="q" id="q" placeholder="Buscar productos…" aria-label="Buscar">
+    </form>
+    <a class="cart-btn" href="#/pedido" aria-label="Ver mi pedido">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+      <span>Mi pedido</span><b class="cart-count" hidden>0</b>
+    </a>
+  </div>
+  <nav class="cats wrap" id="cats" aria-label="Categorías"></nav>
+</header>
+<main id="app"><div class="loading"><div class="spinner"></div>Cargando productos…</div></main>
+<footer class="foot" id="foot"></footer>
+<a class="wa-float" id="waFloat" hidden target="_blank" rel="noopener" aria-label="Escribinos por WhatsApp" data-track="whatsapp_consulta">
+  <svg viewBox="0 0 32 32" width="30" height="30" fill="currentColor" aria-hidden="true"><path d="M16 3C8.8 3 3 8.7 3 15.8c0 2.5.7 4.9 2 7L3 29l6.4-2c2 1.1 4.3 1.7 6.6 1.7 7.2 0 13-5.7 13-12.8S23.2 3 16 3zm0 23.4c-2.1 0-4.1-.6-5.8-1.7l-.4-.3-3.8 1.2 1.2-3.7-.3-.4c-1.2-1.8-1.8-3.8-1.8-5.9C5.1 9.9 10 5.2 16 5.2s10.9 4.7 10.9 10.6S22 26.4 16 26.4zm6-7.9c-.3-.2-1.9-1-2.2-1.1-.3-.1-.5-.2-.7.2-.2.3-.8 1-1 1.2-.2.2-.4.2-.7.1-.3-.2-1.4-.5-2.6-1.6-1-.9-1.6-1.9-1.8-2.2-.2-.3 0-.5.1-.7l.5-.6c.2-.2.2-.4.3-.6.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8s1.2 3.2 1.4 3.4c.2.2 2.4 3.6 5.8 5 .8.3 1.4.5 1.9.7.8.3 1.5.2 2.1.1.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z"/></svg>
+</a>
+<script src="config.js"></script>
+<script src="demo.js"></script>
+<script src="tienda.js"></script>
+</body>
+</html>

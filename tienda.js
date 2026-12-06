@@ -162,9 +162,12 @@
 
     var waF = document.getElementById('waFloat');
     if (channel()) {
-      var at = contact('¡Hola! Vi la tienda y quería hacer una consulta.', 'consulta');
+      // Botón flotante de Instagram: abre el perfil (no la mensajería)
+      var at = channel() === 'instagram'
+        ? { href: 'https://www.instagram.com/' + igUser() + '/', target: '_blank', rel: 'noopener', 'data-track': 'instagram_consulta' }
+        : contact('¡Hola! Vi la tienda y quería hacer una consulta.', 'consulta');
       Object.keys(at).forEach(function (k) { if (at[k] != null) waF.setAttribute(k, at[k]); });
-      waF.setAttribute('aria-label', 'Escribinos por ' + channelName());
+      waF.setAttribute('aria-label', channel() === 'instagram' ? 'Ver nuestro Instagram' : 'Escribinos por ' + channelName());
       if (channel() === 'instagram') {
         waF.classList.add('ig');
         waF.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>';

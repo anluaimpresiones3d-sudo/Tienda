@@ -74,6 +74,18 @@ Cada vez que cambies `config.js` o algún archivo, volvé a arrastrar la carpeta
 - **Visitas**: cada visita queda como una fila en la pestaña "Visitas" y cada clic a WhatsApp, producto agregado o pedido enviado en "Eventos". El panel hace los gráficos. Tus visitas desde el navegador donde entraste al panel no se cuentan.
 - **Instagram**: en la bio poné el link de tu tienda con `?utm_source=instagram` al final, por ejemplo `https://nombre.netlify.app/?utm_source=instagram`, y vas a ver cuántas visitas llegan de ahí.
 
+## Productos con varias versiones y precios distintos
+
+En **Opciones** del producto poné una versión por renglón. Si una versión tiene otro precio, escribilo después de una barra:
+
+```
+Chico | 3500
+Mediano | 5000
+Grande | 7000
+```
+
+La tienda muestra "Desde $3.500", el cliente elige la versión y el precio cambia solo. En el pedido llega la versión con su precio. Las opciones sin precio (por ejemplo `Rojo`) usan el precio normal del producto. Si todas las opciones tienen precio, podés dejar vacío el precio del producto.
+
 ## Cambiar la contraseña o actualizar el script
 
 1. Cambiá `CLAVE_ADMIN` (o el código) en Apps Script y guardá.

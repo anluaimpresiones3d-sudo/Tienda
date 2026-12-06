@@ -254,8 +254,8 @@
         nombre: h('input', { value: p.nombre, required: true, maxlength: '120', placeholder: 'Ej: Llavero personalizado con nombre' }),
         resumen: h('input', { value: p.resumen, maxlength: '200', placeholder: 'Ej: Elegí el nombre y el color. Medida 6 cm.' }),
         descripcion: h('textarea', { rows: '7', value: p.descripcion }),
-        opciones: h('textarea', { rows: '4', value: p.opciones.join('\n'), placeholder: 'Rojo\nAzul\nVerde\nTamaño XL' }),
-        precio: h('input', { value: p.precio || '', inputmode: 'decimal', required: true, placeholder: '12500' }),
+        opciones: h('textarea', { rows: '4', value: p.opciones.join('\n'), placeholder: 'Rojo\nAzul\nChico | 3500\nGrande | 6000' }),
+        precio: h('input', { value: p.precio || '', inputmode: 'decimal', placeholder: '12500' }),
         precio_oferta: h('input', { value: p.precio_oferta || '', inputmode: 'decimal', placeholder: '—' }),
         unidad: h('input', { value: p.unidad, maxlength: '30', list: 'units' }),
         categoria: h('select', null, h('option', { value: '' }, 'Sin categoría'), d.categorias.map(function (c) { return h('option', { selected: c.nombre === p.categoria }, c.nombre); })),
@@ -309,7 +309,7 @@
             h('label', { class: 'drop' }, fileIn, h('span', null, h('b', null, 'Subir fotos'), ' desde tu compu o celular. Se achican solas y se guardan en tu Google Drive.'), h('div', null, upStatus)),
             h('div', { style: 'margin-top:10px' }, urlIn)),
           h('section', { class: 'panel' }, h('h2', null, 'Opciones / variantes'),
-            h('label', null, h('small', null, 'Una por renglón. El cliente tiene que elegir una al agregar al pedido. Dejalo vacío si no hay opciones.'), f.opciones))),
+            h('label', null, h('small', null, 'Una por renglón. El cliente tiene que elegir una al agregar al pedido. Si una versión tiene otro precio, poné el precio después de una barra, ej: Chico | 3500. Dejalo vacío si no hay opciones.'), f.opciones))),
         h('aside', { class: 'edit-side' },
           h('section', { class: 'panel' }, h('h2', null, 'Precio'),
             h('label', null, 'Precio ($ ARS)', f.precio),
@@ -331,7 +331,9 @@
       form.addEventListener('submit', function (e) {
         e.preventDefault();
         var precio = num(f.precio.value), oferta = num(f.precio_oferta.value);
-        if (!precio) return flash('Poné un precio válido (ej: 12500).', true);
+        var precOpts = f.opciones.value.split('\n').map(function (o) { var m = /(?:\||\$)\s*\$?\s*([\d.,]+)\s*$/.exec(o); return m ? num(m[1]) : 0; }).filter(Boolean);
+        if (!precio && precOpts.length) precio = Math.min.apply(null, precOpts);
+        if (!precio) return flash('Poné un precio válido (ej: 12500), o precios en las opciones (ej: Chico | 3500).', true);
         if (oferta && oferta >= precio) return flash('El precio de oferta tiene que ser menor al precio normal.', true);
         var data = { id: isNew ? '' : p.id, nombre: f.nombre.value.trim(), resumen: f.resumen.value.trim(), descripcion: f.descripcion.value.trim(),
           opciones: f.opciones.value.split('\n'), precio: precio, precio_oferta: oferta, unidad: f.unidad.value.trim(), categoria: f.categoria.value,

@@ -8,7 +8,7 @@ const path = require('path');
  
 const ROOT = __dirname;
 const OUT = path.join(ROOT, 'public');
-const ESTATICOS = ['index.html', 'tienda.js', 'tienda.css', 'config.js', 'demo.js', 'admin.html', 'admin.js', 'admin.css'];
+const ESTATICOS = ['index.html', 'tienda.js', 'tienda.css', 'config.js', 'demo.js', 'admin.html', 'admin.js', 'admin.css', 'admin.webmanifest', 'sw-admin.js', 'icono-192.png', 'icono-512.png'];
  
 function leerConfig() {
   const txt = fs.readFileSync(path.join(ROOT, 'config.js'), 'utf8');

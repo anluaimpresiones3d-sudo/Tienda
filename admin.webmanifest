@@ -1,0 +1,15 @@
+{
+  "name": "Panel Anlua 3D",
+  "short_name": "Panel 3D",
+  "description": "Panel para cargar productos y ver estadísticas de la tienda.",
+  "start_url": "admin.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#faf7f2",
+  "theme_color": "#1d1b26",
+  "icons": [
+    { "src": "icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

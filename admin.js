@@ -3,8 +3,8 @@
   var API = String((window.TIENDA_CONFIG || {}).API_URL || '').trim();
   var main = document.getElementById('main');
   var PASS = null, DATA = null;
-  try { PASS = sessionStorage.getItem('tienda3d_pass'); } catch (e) {}
-
+  try { PASS = sessionStorage.getItem('tienda3d_pass') || localStorage.getItem('tienda3d_pass_recordada'); } catch (e) {}
+ 
   /* ---------- utilidades ---------- */
   function h(tag, attrs) {
     var el = document.createElement(tag);
@@ -38,7 +38,7 @@
   }
   function loading(text) { clear(); add(main, h('div', { class: 'empty' }, text || 'Cargando…')); }
   function busy(btn, on, text) { if (!btn) return; if (on) { btn.dataset.t = btn.textContent; btn.textContent = text || 'Guardando…'; btn.disabled = true; } else { btn.textContent = btn.dataset.t; btn.disabled = false; } }
-
+ 
   function api(action, data) {
     return fetch(API, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -56,7 +56,7 @@
     return api('admin').then(function (d) { DATA = d; document.getElementById('storeName').textContent = d.ajustes.nombre_tienda || 'Tienda'; return d; });
   }
   function fail(err) { flash('Error: ' + (err && err.message || err), true); }
-
+ 
   /* ---------- login ---------- */
   function loginView() {
     document.getElementById('bar').hidden = true;
@@ -70,13 +70,15 @@
     var pass = h('input', { type: 'password', required: true, autocomplete: 'current-password' });
     var err = h('p', { class: 'error', hidden: true });
     var btn = h('button', { class: 'btn' }, 'Ingresar');
+    var rec = h('input', { type: 'checkbox' });
     var form = h('form', { class: 'panel' }, h('h1', null, 'Panel de la tienda'),
-      h('label', null, 'Contraseña', pass), err, btn);
+      h('label', null, 'Contraseña', pass),
+      h('label', { class: 'check' }, rec, ' Recordarme en este dispositivo'), err, btn);
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       PASS = pass.value; busy(btn, true, 'Ingresando…'); err.hidden = true;
       api('login').then(function () {
-        try { sessionStorage.setItem('tienda3d_pass', PASS); localStorage.setItem('tienda3d_admin', '1'); } catch (e) {}
+        try { sessionStorage.setItem('tienda3d_pass', PASS); localStorage.setItem('tienda3d_admin', '1'); if (rec.checked) localStorage.setItem('tienda3d_pass_recordada', PASS); } catch (e) {}
         route();
       }).catch(function (e) { PASS = null; err.textContent = e.message; err.hidden = false; busy(btn, false); });
     });
@@ -85,11 +87,11 @@
   }
   function logout() {
     PASS = null; DATA = null;
-    try { sessionStorage.removeItem('tienda3d_pass'); } catch (e) {}
+    try { sessionStorage.removeItem('tienda3d_pass'); localStorage.removeItem('tienda3d_pass_recordada'); } catch (e) {}
     location.hash = ''; loginView();
   }
   document.getElementById('logout').addEventListener('click', function (e) { e.preventDefault(); logout(); });
-
+ 
   /* ---------- estadísticas ---------- */
   var statsDays = 30;
   function statsView() {
@@ -113,7 +115,7 @@
         kpi('Consultas', nf(s.clics_whatsapp), 'clics para escribirte'),
         kpi('Pedidos enviados', nf(s.pedidos), money(s.pedidos_total) + ' en total')));
       add(main, h('section', { class: 'panel' }, h('h2', null, 'Visitantes por día'), chart(s.serie)));
-
+ 
       var tmax = s.top.length ? s.top[0].vistas : 1;
       var topPanel = h('section', { class: 'panel' }, h('h2', null, 'Productos más vistos'),
         s.top.length ? h('table', { class: 'tbl' },
@@ -150,7 +152,7 @@
       add(main, h('p', { class: 'muted small center' }, 'Tus propias visitas desde este navegador no se cuentan. Los datos completos están en las pestañas "Visitas" y "Eventos" de tu Google Sheet.'));
     }).catch(fail);
   }
-
+ 
   function chart(serie) {
     var NS = 'http://www.w3.org/2000/svg';
     function s(tag, attrs) { var el = document.createElementNS(NS, tag); Object.keys(attrs).forEach(function (k) { el.setAttribute(k, attrs[k]); }); return el; }
@@ -183,7 +185,7 @@
       h('div', { class: 'x-labels' }, h('span', null, serie.length ? label(serie[0].dia) : ''), h('span', null, 'Hoy')), tip]);
     return wrap;
   }
-
+ 
   /* ---------- productos ---------- */
   function productsView() {
     loading();
@@ -228,7 +230,7 @@
       render();
     }).catch(fail);
   }
-
+ 
   function resizeImage(file) {
     return new Promise(function (resolve, reject) {
       var url = URL.createObjectURL(file), im = new Image();
@@ -242,7 +244,7 @@
       im.src = url;
     });
   }
-
+ 
   function editView(id) {
     loading();
     load().then(function (d) {
@@ -349,7 +351,7 @@
         h('div', { class: 'head-links' }, !isNew && p.publicado && h('a', { href: 'index.html#/p/' + encodeURIComponent(p.slug), target: '_blank', rel: 'noopener' }, 'Ver en la tienda ↗'), h('a', { href: '#productos' }, '← Volver'))), form]);
     }).catch(fail);
   }
-
+ 
   /* ---------- categorías ---------- */
   function catsView() {
     loading();
@@ -383,7 +385,7 @@
             h('p', { class: 'muted small' }, 'Agregala, después apretá "Guardar cambios". Las categorías sin productos publicados no se muestran en la tienda. Si renombrás una, sus productos se actualizan solos.')))]);
     }).catch(fail);
   }
-
+ 
   /* ---------- ajustes ---------- */
   function settingsView() {
     loading();
@@ -421,7 +423,7 @@
         h('p', { class: 'muted small' }, 'La contraseña del panel se cambia en el Apps Script (CLAVE_ADMIN) y después hay que volver a implementar.')]);
     }).catch(fail);
   }
-
+ 
   /* ---------- router ---------- */
   function route() {
     if (!PASS || !API) return loginView();
@@ -442,3 +444,4 @@
   window.addEventListener('hashchange', route);
   route();
 })();
+ 

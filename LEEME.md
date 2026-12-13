@@ -67,6 +67,24 @@ Opción más fácil, **Netlify Drop**:
 Otras opciones gratis: GitHub Pages, Cloudflare Pages o Vercel.
 Cada vez que cambies `config.js` o algún archivo, volvé a arrastrar la carpeta. **Los productos no**: esos se cargan desde el panel o la planilla y se ven al instante.
 
+## Publicada en Vercel: carga rápida y visible para Google y las IA
+
+En Vercel la tienda se arma con los productos **ya escritos en la página** (lo hace `build.js`, lo indica `vercel.json`). Así:
+- carga al instante, sin esperar a la planilla;
+- Google, ChatGPT y otras IA pueden leer cada producto con su precio;
+- cada producto tiene su propia dirección (`/p/nombre-del-producto/`) y al compartirla se ve con su foto;
+- se generan `sitemap.xml`, `robots.txt`, `llms.txt` y `productos.json` (la lista de productos para IA).
+
+Los visitantes igual ven los cambios de la planilla al momento. Las páginas fijas (las que leen las IA) se rearman cada vez que Vercel publica.
+
+**Para que se rearmen solas cuando cambiás productos:**
+1. En Vercel: tu proyecto → **Settings → Git → Deploy Hooks**. Nombre: `planilla`, rama: `main` → **Create Hook** y copiá la URL.
+2. En Apps Script pegala en `const VERCEL_DEPLOY_HOOK = '';` (entre las comillas) y guardá.
+3. Elegí la función **activarActualizacionAutomatica** y apretá **▶ Ejecutar**. Aceptá los permisos.
+4. **Implementar → Administrar implementaciones → ✏️ → Nueva versión → Implementar.**
+
+Desde ahí, hasta 10 minutos después de cada cambio, Vercel vuelve a armar la página (tarda 1 o 2 minutos más). Sin el hook, se actualiza cuando hacés **Redeploy** en Vercel o subís algo al repositorio.
+
 ## Cómo se usa
 
 - **Panel** (`admin.html`): Estadísticas, Productos (con subida de fotos), Categorías y Ajustes.
@@ -107,4 +125,5 @@ admin.html, admin.js, admin.css     el panel
 config.js                           acá va la URL de tu Apps Script
 demo.js                             productos de ejemplo (modo demo)
 apps-script/Codigo.gs               el código que va en tu Google Sheet
+build.js, vercel.json               arman la versión rápida en Vercel (no se tocan)
 ```

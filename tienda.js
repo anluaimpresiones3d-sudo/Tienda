@@ -139,6 +139,9 @@
   function loadData() {
     if (DEMO) { D = window.DEMO_DATA; document.getElementById('demoBar').hidden = false; return Promise.resolve(); }
     var cached = store(DATA_KEY);
+    // Productos que vienen escritos en la página (versión publicada en Vercel): se muestran al instante
+    var snap = window.TIENDA_DATOS;
+    if (snap && snap.productos && (!cached || String(snap.actualizado || '') > String(cached.actualizado || ''))) cached = snap;
     var fresh = fetch(API + '?action=data&t=' + Date.now()).then(function (r) { return r.json(); }).then(function (d) {
       if (d.error) throw new Error(d.error);
       var changed = JSON.stringify(d.productos) + JSON.stringify(d.ajustes) !== (cached ? JSON.stringify(cached.productos) + JSON.stringify(cached.ajustes) : '');
@@ -287,7 +290,9 @@
     });
     var added = h('p', { class: 'added', hidden: true }, '¡Agregado! ', h('a', { href: '#/pedido' }, 'Ver mi pedido'));
     var agotado = p.disponibilidad === 'agotado';
-    var url = location.href.split('#')[0] + '#/p/' + encodeURIComponent(p.slug);
+    var url = /^https?:$/.test(location.protocol) && window.TIENDA_DATOS
+      ? location.origin + '/p/' + encodeURIComponent(p.slug) + '/'
+      : location.href.split('#')[0] + '#/p/' + encodeURIComponent(p.slug);
     var form = h('form', { class: 'buy' },
       opt && h('label', null, 'Opción', opt),
       h('div', { class: 'buy-row' },
@@ -474,6 +479,9 @@
     if (cp) { ev.preventDefault(); copyText(cp.getAttribute('data-copy')); showIgOrder(cp.getAttribute('data-copy'), 'instagram', 'consulta'); }
   });
   window.addEventListener('hashchange', function () { route(false); });
+  // Páginas fijas de producto o categoría (/p/nombre/ o /c/nombre/): pasar a la tienda normal
+  var pm = /^\/(p|c)\/([^\/]+)\/?$/.exec(location.pathname);
+  if (pm && !location.hash && history.replaceState) history.replaceState(null, '', '/#/' + pm[1] + '/' + pm[2]);
   updateCount();
   loadData().then(function () { chrome(); route(false); }).catch(function (err) {
     app.textContent = '';

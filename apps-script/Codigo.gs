@@ -11,6 +11,9 @@
 
 // ⚠️ CAMBIÁ ESTA CLAVE: es la contraseña del panel admin.
 const CLAVE_ADMIN = 'cambiar-esta-clave';
+// Opcional: el "Deploy Hook" de tu proyecto en Vercel (Settings → Git → Deploy Hooks).
+// Con esto la página publicada se actualiza sola cuando cambiás productos. Dejalo vacío si no usás Vercel.
+const VERCEL_DEPLOY_HOOK = '';
 
 const TZ_OFFSET_HORAS = -3; // Argentina
 const COLUMNAS = {
@@ -399,7 +402,32 @@ function conLock(fn) {
   try { return fn(); } finally { lock.releaseLock(); }
 }
 
-function limpiarCache() { CacheService.getScriptCache().remove('publico'); }
+function limpiarCache() {
+  CacheService.getScriptCache().remove('publico');
+  if (VERCEL_DEPLOY_HOOK) PropertiesService.getScriptProperties().setProperty('SITIO_PENDIENTE', String(Date.now()));
+}
+
+/* =================== Actualizar la página publicada en Vercel =================== */
+// La página publicada trae los productos escritos (cargan al instante y las IA los leen).
+// Cuando cambiás algo, esto le avisa a Vercel que vuelva a armarla (tarda 1 o 2 minutos).
+
+/** Ejecutalo UNA vez desde el editor (▶ Ejecutar) después de pegar tu VERCEL_DEPLOY_HOOK. */
+function activarActualizacionAutomatica() {
+  if (!VERCEL_DEPLOY_HOOK) throw new Error('Primero pegá tu Deploy Hook de Vercel en VERCEL_DEPLOY_HOOK.');
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'actualizarSitio').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('actualizarSitio').timeBased().everyMinutes(10).create();
+  PropertiesService.getScriptProperties().setProperty('SITIO_PENDIENTE', String(Date.now()));
+  actualizarSitio();
+  return 'Listo: la página se actualiza sola hasta 10 minutos después de cada cambio.';
+}
+
+/** Lo llama el reloj cada 10 minutos: si hubo cambios, rearma la página en Vercel. */
+function actualizarSitio() {
+  const props = PropertiesService.getScriptProperties();
+  if (!VERCEL_DEPLOY_HOOK || !props.getProperty('SITIO_PENDIENTE')) return;
+  props.deleteProperty('SITIO_PENDIENTE');
+  UrlFetchApp.fetch(VERCEL_DEPLOY_HOOK, { method: 'post', muteHttpExceptions: true });
+}
 
 /** Evita que un texto que empieza con = + - @ se interprete como fórmula. */
 function seguro(v) {

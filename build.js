@@ -5,24 +5,24 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-
+ 
 const ROOT = __dirname;
 const OUT = path.join(ROOT, 'public');
 const ESTATICOS = ['index.html', 'tienda.js', 'tienda.css', 'config.js', 'demo.js', 'admin.html', 'admin.js', 'admin.css'];
-
+ 
 function leerConfig() {
   const txt = fs.readFileSync(path.join(ROOT, 'config.js'), 'utf8');
   const api = (/API_URL\s*:\s*['"]([^'"]*)['"]/.exec(txt) || [])[1] || '';
   const site = (/SITE_URL\s*:\s*['"]([^'"]*)['"]/.exec(txt) || [])[1] || '';
   return { api: api.trim(), site: site.trim() };
 }
-
+ 
 function urlSitio(cfg) {
   const u = cfg.site || process.env.SITE_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || '';
   if (!u) return '';
   return (/^https?:\/\//.test(u) ? u : 'https://' + u).replace(/\/+$/, '');
 }
-
+ 
 async function traerDatos(api) {
   if (!api) return null;
   for (let intento = 1; intento <= 3; intento++) {
@@ -38,7 +38,7 @@ async function traerDatos(api) {
   }
   return null;
 }
-
+ 
 /* ---------- utilidades ---------- */
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = n => { n = Number(n) || 0; const dec = Math.abs(n - Math.round(n)) > 0.001 ? 2 : 0; return '$' + n.toLocaleString('es-AR', { minimumFractionDigits: dec, maximumFractionDigits: dec }); };
@@ -58,7 +58,7 @@ const corto = (s, n) => { s = plano(s); return s.length > n ? s.slice(0, n - 1).
 const stockLabel = s => ({ disponible: 'Disponible', a_pedido: 'A pedido', agotado: 'Sin stock' }[s] || 'Disponible');
 const schemaStock = s => s === 'agotado' ? 'https://schema.org/OutOfStock' : s === 'a_pedido' ? 'https://schema.org/PreOrder' : 'https://schema.org/InStock';
 const jsonScript = o => JSON.stringify(o).replace(/</g, '\\u003c');
-
+ 
 /* ---------- piezas de HTML ---------- */
 function card(p) {
   const pr = precios(p), foto = https((p.fotos || [])[0]);
@@ -71,7 +71,7 @@ function card(p) {
 }
 const grid = list => '<div class="grid">' + list.map(card).join('') + '</div>';
 const lineas = t => esc(t).replace(/\n/g, '<br>');
-
+ 
 function paginaProducto(p, base) {
   const pr = precios(p), fotos = (p.fotos || []).map(https).filter(Boolean);
   return '<section class="wrap block product"><nav class="crumbs"><a href="/">Inicio</a>' + (p.categoria ? ' / ' + esc(p.categoria) : '') + '</nav>' +
@@ -85,7 +85,7 @@ function paginaProducto(p, base) {
     (p.descripcion ? '<div class="desc"><h2>Descripción</h2><p>' + lineas(p.descripcion) + '</p></div>' : '') +
     '</div></div></section>';
 }
-
+ 
 function schemaProducto(p, base, tienda) {
   const pr = precios(p), url = base + '/p/' + encodeURIComponent(p.slug) + '/';
   const oferta = pr.desde && pr.min !== pr.max
@@ -95,7 +95,7 @@ function schemaProducto(p, base, tienda) {
     description: plano(p.resumen + ' ' + p.descripcion), image: (p.fotos || []).map(https).filter(Boolean), category: p.categoria || undefined,
     brand: { '@type': 'Brand', name: tienda }, url, offers: oferta };
 }
-
+ 
 /* ---------- plantilla ---------- */
 function armar(plantilla, o) {
   let h = plantilla;
@@ -116,26 +116,27 @@ function armar(plantilla, o) {
   h = h.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n' + (o.baseHref ? '<base href="/">' : ''));
   h = h.replace('</head>', head.replace('<base href="/">\n', '') + '\n</head>');
   h = h.replace('<span id="brandName">Tienda 3D</span>', '<span id="brandName">' + esc(o.tienda) + '</span>');
+  h = h.replace(/<div id="demoBar"[\s\S]*?<\/div>\n?/, '');
   h = h.replace(/<main id="app">[\s\S]*?<\/main>/, '<main id="app">' + o.cuerpo + '</main>');
   h = h.replace('<script src="config.js"></script>', '<script>window.TIENDA_DATOS=' + jsonScript(o.datos) + '</script>\n<script src="config.js"></script>');
   return h;
 }
-
+ 
 function escribir(rel, contenido) {
   const f = path.join(OUT, rel);
   fs.mkdirSync(path.dirname(f), { recursive: true });
   fs.writeFileSync(f, contenido);
 }
-
+ 
 (async () => {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
   ESTATICOS.forEach(f => { if (fs.existsSync(path.join(ROOT, f))) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f)); });
-
+ 
   const cfg = leerConfig();
   const d = await traerDatos(cfg.api);
   if (!d) { console.warn('Sin datos de la planilla: se publica la tienda sin productos precargados.'); return; }
-
+ 
   const base = urlSitio(cfg);
   const A = d.ajustes || {};
   const tienda = A.nombre_tienda || 'Tienda 3D';
@@ -145,13 +146,13 @@ function escribir(rel, contenido) {
   const plantilla = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const ig = String(A.instagram || '').replace(/^@/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/[\/?#].*$/, '');
   const comun = { tienda, color, datos: d };
-
+ 
   const tiendaSchema = { '@context': 'https://schema.org', '@type': 'Store', name: tienda, description: A.frase || undefined,
     url: base ? base + '/' : undefined, address: A.direccion || undefined, sameAs: ig ? ['https://www.instagram.com/' + ig + '/'] : undefined };
   const lista = { '@context': 'https://schema.org', '@type': 'ItemList', name: 'Productos de ' + tienda,
     itemListElement: prods.map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: base + '/p/' + encodeURIComponent(p.slug) + '/', name: p.nombre })) };
   const navCats = cats.length ? '<p class="small">Categorías: ' + cats.map(c => '<a href="/c/' + encodeURIComponent(c.slug) + '/">' + esc(c.nombre) + '</a>').join(' · ') + '</p>' : '';
-
+ 
   // Inicio
   escribir('index.html', armar(plantilla, Object.assign({}, comun, {
     title: tienda, desc: corto(A.frase || ('Productos impresos en 3D de ' + tienda), 160),
@@ -160,7 +161,7 @@ function escribir(rel, contenido) {
     cuerpo: '<section class="wrap block"><h1>' + esc(tienda) + '</h1>' + (A.frase ? '<p class="lead">' + esc(A.frase) + '</p>' : '') + navCats +
       '<h2>Todos los productos <small>' + prods.length + ' productos</small></h2>' + grid(prods) + '</section>',
   })));
-
+ 
   // Productos
   prods.forEach(p => {
     const pr = precios(p);
@@ -171,7 +172,7 @@ function escribir(rel, contenido) {
       schemas: [schemaProducto(p, base, tienda)], cuerpo: paginaProducto(p, base),
     })));
   });
-
+ 
   // Categorías
   cats.forEach(c => {
     const lc = prods.filter(p => p.categoria === c.nombre);
@@ -181,7 +182,7 @@ function escribir(rel, contenido) {
       cuerpo: '<section class="wrap block"><nav class="crumbs"><a href="/">Inicio</a></nav><h1>' + esc(c.nombre) + '</h1>' + grid(lc) + '</section>',
     })));
   });
-
+ 
   // Para buscadores e IA
   const urls = [''].concat(cats.map(c => 'c/' + encodeURIComponent(c.slug) + '/'), prods.map(p => 'p/' + encodeURIComponent(p.slug) + '/'));
   if (base) escribir('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
@@ -201,6 +202,7 @@ function escribir(rel, contenido) {
       const pr = precios(p);
       return '- [' + p.nombre + '](' + base + '/p/' + p.slug + '/): ' + (pr.desde ? 'desde ' : '') + money(pr.min) + '. ' + corto(p.resumen || p.descripcion, 200);
     }).join('\n')).join('\n\n') + '\n');
-
+ 
   console.log('Tienda armada con ' + prods.length + ' productos y ' + cats.length + ' categorías' + (base ? ' (' + base + ')' : '') + '.');
 })().catch(e => { console.error(e); process.exit(0); });
+ 

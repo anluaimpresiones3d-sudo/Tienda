@@ -4,7 +4,7 @@
   var main = document.getElementById('main');
   var PASS = null, DATA = null;
   try { PASS = sessionStorage.getItem('tienda3d_pass') || localStorage.getItem('tienda3d_pass_recordada'); } catch (e) {}
- 
+
   /* ---------- utilidades ---------- */
   function h(tag, attrs) {
     var el = document.createElement(tag);
@@ -38,7 +38,7 @@
   }
   function loading(text) { clear(); add(main, h('div', { class: 'empty' }, text || 'Cargando…')); }
   function busy(btn, on, text) { if (!btn) return; if (on) { btn.dataset.t = btn.textContent; btn.textContent = text || 'Guardando…'; btn.disabled = true; } else { btn.textContent = btn.dataset.t; btn.disabled = false; } }
- 
+
   function api(action, data) {
     return fetch(API, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -56,7 +56,7 @@
     return api('admin').then(function (d) { DATA = d; document.getElementById('storeName').textContent = d.ajustes.nombre_tienda || 'Tienda'; return d; });
   }
   function fail(err) { flash('Error: ' + (err && err.message || err), true); }
- 
+
   /* ---------- login ---------- */
   function loginView() {
     document.getElementById('bar').hidden = true;
@@ -91,7 +91,7 @@
     location.hash = ''; loginView();
   }
   document.getElementById('logout').addEventListener('click', function (e) { e.preventDefault(); logout(); });
- 
+
   /* ---------- estadísticas ---------- */
   var statsDays = 30;
   function statsView() {
@@ -115,7 +115,7 @@
         kpi('Consultas', nf(s.clics_whatsapp), 'clics para escribirte'),
         kpi('Pedidos enviados', nf(s.pedidos), money(s.pedidos_total) + ' en total')));
       add(main, h('section', { class: 'panel' }, h('h2', null, 'Visitantes por día'), chart(s.serie)));
- 
+
       var tmax = s.top.length ? s.top[0].vistas : 1;
       var topPanel = h('section', { class: 'panel' }, h('h2', null, 'Productos más vistos'),
         s.top.length ? h('table', { class: 'tbl' },
@@ -152,7 +152,7 @@
       add(main, h('p', { class: 'muted small center' }, 'Tus propias visitas desde este navegador no se cuentan. Los datos completos están en las pestañas "Visitas" y "Eventos" de tu Google Sheet.'));
     }).catch(fail);
   }
- 
+
   function chart(serie) {
     var NS = 'http://www.w3.org/2000/svg';
     function s(tag, attrs) { var el = document.createElementNS(NS, tag); Object.keys(attrs).forEach(function (k) { el.setAttribute(k, attrs[k]); }); return el; }
@@ -185,7 +185,222 @@
       h('div', { class: 'x-labels' }, h('span', null, serie.length ? label(serie[0].dia) : ''), h('span', null, 'Hoy')), tip]);
     return wrap;
   }
- 
+
+
+  /* ---------- pedidos y ganancias ---------- */
+  var VENTAS = null, MES = null, FILTRO = '';
+  var MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  var ESTADOS = [['solicitado', 'Solicitado'], ['entregado', 'Entregado'], ['pagado', 'Pagado']];
+  function hoy() { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
+  function mesDe(f) { return String(f || '').slice(0, 7); }
+  function mesNombre(m, corto) { var p = m.split('-'); var n = MESES[+p[1] - 1] || ''; return corto ? n.slice(0, 3) : n + ' ' + p[0]; }
+  function sumarMes(m, k) { var p = m.split('-'), d = new Date(+p[0], +p[1] - 1 + k, 1); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
+  function fechaCorta(f) { var p = String(f).split('-'); return p.length === 3 ? +p[2] + '/' + +p[1] : f; }
+  function mesPago(v) { return mesDe(v.fecha_pago || v.fecha); }
+  /** Igual que en el script: solo pedidos pagados, en el mes en que se pagaron. */
+  function calcMes(ventas, m) {
+    var r = { mes: m, pedidos: 0, cobrado: 0, costos: 0, ganancia: 0, sinCosto: 0 };
+    ventas.forEach(function (v) {
+      if (v.estado !== 'pagado' || mesPago(v) !== m) return;
+      r.pedidos++; r.cobrado += v.total; r.costos += v.costo; if (!v.costo) r.sinCosto++;
+    });
+    r.ganancia = r.cobrado - r.costos;
+    return r;
+  }
+  function loadVentas(force) {
+    if (VENTAS && !force) return Promise.resolve(VENTAS);
+    return api('ventas').then(function (r) { VENTAS = { ventas: r.ventas || [], cierres: r.cierres || [] }; return VENTAS; });
+  }
+  function num(v) { v = String(v || '').replace(/[$\s]/g, ''); if (v.indexOf(',') >= 0) v = v.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, ''); return parseFloat(v) || 0; }
+  function guardarPedido(v, cambios) {
+    return api('guardarVenta', { venta: Object.assign({}, v, cambios) }).then(function () { return loadVentas(true); });
+  }
+
+  function salesView(editId) {
+    loading();
+    Promise.all([loadVentas(), load()]).then(function (res) {
+      clear();
+      var ventas = res[0].ventas, d = res[1], actual = mesDe(hoy());
+      if (!MES) MES = actual;
+      var r = calcMes(ventas, MES), ant = calcMes(ventas, sumarMes(MES, -1));
+      var abiertos = ventas.filter(function (v) { return v.estado !== 'pagado'; });
+      var porCobrar = abiertos.reduce(function (s, v) { return s + v.total; }, 0);
+      var delMes = ventas.filter(function (v) { return mesDe(v.fecha) === MES; });
+      var cuenta = { solicitado: 0, entregado: 0, pagado: 0 };
+      delMes.forEach(function (v) { cuenta[v.estado]++; });
+
+      function irMes(k) { MES = sumarMes(MES, k); salesView(); }
+      var head = h('div', { class: 'head' }, h('h1', null, 'Pedidos'),
+        h('div', { class: 'head-links' },
+          h('a', { href: '#', onclick: function (e) { e.preventDefault(); VENTAS = null; salesView(); } }, '↻ Actualizar'),
+          h('a', { class: 'btn', href: '#', onclick: function (e) { e.preventDefault(); form(null); } }, '+ Nuevo pedido')));
+      var mesBar = h('div', { class: 'month-bar' },
+        h('button', { type: 'button', class: 'btn ghost sm', onclick: function () { irMes(-1); }, 'aria-label': 'Mes anterior' }, '‹'),
+        h('b', null, mesNombre(MES)),
+        h('button', { type: 'button', class: 'btn ghost sm', onclick: function () { irMes(1); }, 'aria-label': 'Mes siguiente' }, '›'));
+
+      var dif = ant.ganancia ? Math.round((r.ganancia - ant.ganancia) * 100 / Math.abs(ant.ganancia)) : null;
+      var kpis = h('div', { class: 'kpis' },
+        h('div', { class: 'kpi' }, h('span', null, 'Ganancia del mes'), h('b', { class: 'ok' }, money(r.ganancia)),
+          h('small', null, (MES === actual ? 'Va sumando' : 'Cerrado') + (dif !== null ? ' · ' + (dif >= 0 ? '+' : '') + dif + '% vs. mes anterior' : ''))),
+        h('div', { class: 'kpi' }, h('span', null, 'Cobrado'), h('b', null, money(r.cobrado)),
+          h('small', null, r.pedidos + (r.pedidos === 1 ? ' pedido pagado' : ' pedidos pagados') + (r.costos ? ' · costos ' + money(r.costos) : ''))),
+        h('div', { class: 'kpi' }, h('span', null, 'Por cobrar'), h('b', { class: porCobrar ? 'warn-t' : '' }, money(porCobrar)),
+          h('small', null, abiertos.length + (abiertos.length === 1 ? ' pedido sin pagar' : ' pedidos sin pagar'))),
+        h('div', { class: 'kpi' }, h('span', null, 'Pedidos del mes'), h('b', null, delMes.length),
+          h('small', null, cuenta.solicitado + ' solicitados · ' + cuenta.entregado + ' entregados · ' + cuenta.pagado + ' pagados')));
+      var aviso = r.sinCosto > 0 && h('p', { class: 'muted small' }, r.sinCosto === 1 ? '1 pedido pagado no tiene costo cargado: la ganancia lo cuenta completo.' : r.sinCosto + ' pedidos pagados no tienen costo cargado: la ganancia los cuenta completos.');
+
+      // fila de un pedido, con los 3 estados
+      function fila(v) {
+        var pasos = h('div', { class: 'steps', role: 'group', 'aria-label': 'Estado' }, ESTADOS.map(function (e) {
+          var b = h('button', { type: 'button', class: 'step ' + e[0] + (v.estado === e[0] ? ' on' : '') }, e[1]);
+          b.onclick = function () {
+            if (v.estado === e[0]) return;
+            busy(b, true, '…');
+            guardarPedido(v, { estado: e[0] }).then(function () {
+              salesView(); if (e[0] === 'pagado') flash('Pagado: ' + money(v.total) + ' sumado a ' + mesNombre(actual) + '.');
+            }).catch(function (err) { busy(b, false); fail(err); });
+          };
+          return b;
+        }));
+        var cuando = v.estado === 'pagado' ? 'Pagado el ' + fechaCorta(v.fecha_pago) : v.estado === 'entregado' ? 'Entregado el ' + fechaCorta(v.fecha_entrega) + ' · falta cobrar' : 'Pedido el ' + fechaCorta(v.fecha);
+        return h('div', { class: 'sale st-' + v.estado },
+          h('div', { class: 'sale-main' },
+            h('b', null, money(v.total)),
+            h('span', null, fechaCorta(v.fecha) + (v.cliente ? ' · ' + v.cliente : '') + (v.canal ? ' · ' + v.canal : '')),
+            v.detalle && h('small', null, v.detalle),
+            h('span', { class: 'tags' }, h('i', { class: 'tag light' }, cuando), v.costo ? h('i', { class: 'tag light' }, 'Costo ' + money(v.costo)) : null)),
+          h('div', { class: 'sale-act' }, pasos, h('a', { href: '#', onclick: function (e) { e.preventDefault(); form(v); } }, 'Editar')));
+      }
+
+      var chips = h('div', { class: 'chips' }, [['', 'Todos', delMes.length]].concat(ESTADOS.map(function (e) { return [e[0], e[1] + 's', cuenta[e[0]]]; })).map(function (c) {
+        return h('button', { type: 'button', class: 'chip' + (FILTRO === c[0] ? ' on' : ''), onclick: function () { FILTRO = c[0]; salesView(); } }, c[1] + ' (' + c[2] + ')');
+      }));
+      var visibles = delMes.filter(function (v) { return !FILTRO || v.estado === FILTRO; });
+      var lista = h('section', { class: 'panel' }, h('h2', null, 'Pedidos de ' + mesNombre(MES)), chips,
+        visibles.length ? h('div', { class: 'sales' }, visibles.map(fila)) : h('p', { class: 'muted' }, delMes.length ? 'No hay pedidos en este estado.' : 'No hay pedidos este mes. Tocá "+ Nuevo pedido" para agregar uno.'));
+      var viejos = abiertos.filter(function (v) { return mesDe(v.fecha) < MES; }).reverse();
+      var pendPanel = viejos.length > 0 && h('section', { class: 'panel' }, h('h2', null, 'Sin pagar de meses anteriores ', h('small', null, money(viejos.reduce(function (s, v) { return s + v.total; }, 0)))),
+        h('div', { class: 'sales' }, viejos.map(fila)));
+
+      var formBox = h('div');
+      function form(v) {
+        v = v || { fecha: MES === actual ? hoy() : MES + '-01', cliente: '', detalle: '', total: '', costo: '', estado: 'solicitado', canal: '', notas: '' };
+        var f = {
+          fecha: h('input', { type: 'date', value: v.fecha, required: true }),
+          cliente: h('input', { value: v.cliente, placeholder: 'Nombre o @usuario' }),
+          detalle: h('textarea', { rows: '2', value: v.detalle, placeholder: 'Ej: 2 Llaveros de gatitos (Naranja), 1 Kit del mar' }),
+          total: h('input', { value: v.total || '', inputmode: 'decimal', placeholder: '15000', required: true }),
+          costo: h('input', { value: v.costo || '', inputmode: 'decimal', placeholder: 'Opcional' }),
+          canal: h('select', null, ['', 'Instagram', 'WhatsApp', 'En persona', 'Feria', 'Otro'].map(function (c) { return h('option', { value: c, selected: v.canal === c }, c || 'Elegí…'); })),
+          estado: h('select', null, ESTADOS.map(function (e) { return h('option', { value: e[0], selected: v.estado === e[0] }, e[1]); })),
+          fecha_pago: h('input', { type: 'date', value: v.fecha_pago || hoy() }),
+          notas: h('input', { value: v.notas, placeholder: 'Ej: seña de $5.000, entrega el viernes' })
+        };
+        var pagoBox = h('label', null, 'Fecha de pago (define el mes de la ganancia)', f.fecha_pago);
+        function verPago() { pagoBox.hidden = f.estado.value !== 'pagado'; }
+        f.estado.onchange = verPago; verPago();
+        var addProd = h('select', null, h('option', { value: '' }, '+ Agregar un producto al detalle…'),
+          (d.productos || []).map(function (p) { return h('option', { value: p.id }, p.nombre + (p.precio ? ' — ' + money(p.precio) : '')); }));
+        addProd.onchange = function () {
+          var p = (d.productos || []).filter(function (x) { return x.id === addProd.value; })[0]; addProd.value = '';
+          if (!p) return;
+          f.detalle.value = (f.detalle.value.trim() ? f.detalle.value.trim() + ', ' : '') + '1 ' + p.nombre;
+          var t = num(f.total.value); if (p.precio) f.total.value = t + p.precio;
+        };
+        var save = h('button', { class: 'btn' }, v.id ? 'Guardar cambios' : 'Guardar pedido');
+        var el = h('form', { class: 'panel sale-form' }, h('h2', null, v.id ? 'Editar pedido' : 'Nuevo pedido'),
+          h('div', { class: 'two' }, h('label', null, 'Fecha del pedido', f.fecha), h('label', null, 'Cliente', f.cliente)),
+          h('label', null, 'Qué pidió', f.detalle), addProd,
+          h('div', { class: 'two' }, h('label', null, 'Total que paga el cliente ($)', f.total), h('label', null, 'Costo (material, envío…) ($)', f.costo)),
+          h('div', { class: 'two' }, h('label', null, 'Estado', f.estado), pagoBox),
+          h('div', { class: 'two' }, h('label', null, 'Por dónde', f.canal), h('label', null, 'Notas', f.notas)),
+          h('div', { class: 'save-bar' }, save,
+            h('button', { type: 'button', class: 'btn ghost', onclick: function () { formBox.textContent = ''; } }, 'Cancelar'),
+            v.id && h('button', { type: 'button', class: 'btn ghost danger', onclick: function (e) {
+              if (!confirm('¿Borrar este pedido?')) return;
+              busy(e.target, true, 'Borrando…');
+              api('borrarVenta', { id: v.id }).then(function () { return loadVentas(true); }).then(function () { salesView(); flash('Pedido borrado.'); }).catch(fail);
+            } }, 'Borrar')));
+        el.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var total = num(f.total.value);
+          if (!total) return flash('Poné el total del pedido (ej: 15000).', true);
+          busy(save, true);
+          api('guardarVenta', { venta: { id: v.id || '', fecha: f.fecha.value, cliente: f.cliente.value, detalle: f.detalle.value, total: total,
+            costo: num(f.costo.value), canal: f.canal.value, estado: f.estado.value, fecha_pago: f.estado.value === 'pagado' ? f.fecha_pago.value : '',
+            fecha_entrega: v.fecha_entrega || '', notas: f.notas.value } })
+            .then(function () { return loadVentas(true); })
+            .then(function () { MES = mesDe(f.fecha.value) || MES; salesView(); flash('Pedido guardado.'); })
+            .catch(function (err) { busy(save, false); fail(err); });
+        });
+        formBox.textContent = ''; add(formBox, el);
+        formBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      add(main, [head, mesBar, formBox, kpis, aviso, lista, pendPanel,
+        h('p', { class: 'muted small' }, 'Un pedido suma a la ganancia del mes en que lo marcás como Pagado. Al terminar el mes, la ganancia queda guardada en "Ganancias".')]);
+      if (editId === 'nuevo') form(null);
+    }).catch(fail);
+  }
+
+  function profitView() {
+    loading();
+    loadVentas().then(function (res) {
+      clear();
+      var ventas = res.ventas, actual = mesDe(hoy());
+      var filas = res.cierres.map(function (c) {
+        var vivo = calcMes(ventas, c.mes);
+        return Object.assign({}, c, { cambio: Math.round(vivo.ganancia) !== Math.round(c.ganancia) || vivo.pedidos !== c.pedidos ? vivo : null });
+      });
+      var enCurso = calcMes(ventas, actual); enCurso.enCurso = true;
+      var todos = [enCurso].concat(filas.filter(function (c) { return c.mes !== actual; }));
+      var anio = actual.slice(0, 4);
+      var delAnio = todos.filter(function (c) { return c.mes.slice(0, 4) === anio; });
+      var totalAnio = delAnio.reduce(function (s, c) { return s + c.ganancia; }, 0);
+      var cerradosAnio = delAnio.filter(function (c) { return !c.enCurso; });
+      var mejor = filas.slice().sort(function (a, b) { return b.ganancia - a.ganancia; })[0];
+
+      var head = h('div', { class: 'head' }, h('h1', null, 'Ganancias'),
+        h('div', { class: 'head-links' }, h('a', { href: '#', onclick: function (e) { e.preventDefault(); VENTAS = null; profitView(); } }, '↻ Actualizar')));
+      var kpis = h('div', { class: 'kpis' },
+        h('div', { class: 'kpi' }, h('span', null, 'Este mes (en curso)'), h('b', { class: 'ok' }, money(enCurso.ganancia)), h('small', null, enCurso.pedidos + ' pagados hasta hoy')),
+        h('div', { class: 'kpi' }, h('span', null, 'Ganancia ' + anio), h('b', null, money(totalAnio)), h('small', null, 'Meses cerrados + el actual')),
+        h('div', { class: 'kpi' }, h('span', null, 'Promedio por mes'), h('b', null, money(cerradosAnio.length ? cerradosAnio.reduce(function (s, c) { return s + c.ganancia; }, 0) / cerradosAnio.length : 0)), h('small', null, 'Meses cerrados de ' + anio)),
+        h('div', { class: 'kpi' }, h('span', null, 'Mejor mes'), h('b', null, mejor ? money(mejor.ganancia) : '—'), h('small', null, mejor ? mesNombre(mejor.mes) : 'Todavía no cerró ningún mes')));
+
+      // gráfico: últimos 12 meses
+      var porMes = {}; todos.forEach(function (c) { porMes[c.mes] = c; });
+      var meses = []; for (var i = 11; i >= 0; i--) meses.push(sumarMes(actual, -i));
+      var max = Math.max.apply(null, meses.map(function (m) { return porMes[m] ? Math.max(0, porMes[m].ganancia) : 0; }).concat([1]));
+      var chart = h('div', { class: 'mchart' }, meses.map(function (m) {
+        var c = porMes[m], g = c ? c.ganancia : 0;
+        return h('div', { class: 'mcol' + (m === actual ? ' on' : ''), title: mesNombre(m) + ': ' + money(g) },
+          h('span', { class: 'mval' }, g ? Math.round(g / 1000) + 'k' : ''),
+          h('span', { class: 'mbars' }, h('i', { class: 'c' + (m === actual ? ' live' : ''), style: 'height:' + (Math.max(0, g) * 100 / max) + '%' })),
+          h('small', null, mesNombre(m, true)));
+      }));
+
+      var tabla = h('table', { class: 'tbl gan' }, h('thead', null, h('tr', null, h('th', null, 'Mes'), h('th', { class: 'r' }, 'Pedidos'), h('th', { class: 'r' }, 'Cobrado'), h('th', { class: 'r' }, 'Costos'), h('th', { class: 'r' }, 'Ganancia'))),
+        h('tbody', null, todos.map(function (c) {
+          var nota = c.enCurso ? h('small', { class: 'muted' }, 'En curso') : h('small', { class: 'muted' }, 'Cerrado el ' + fechaCorta(c.cerrado));
+          var recalc = c.cambio && h('button', { type: 'button', class: 'btn sm ghost', onclick: function (e) {
+            busy(e.target, true, 'Recalculando…');
+            api('recalcularCierre', { mes: c.mes }).then(function () { return loadVentas(true); }).then(function () { profitView(); flash('Mes recalculado.'); }).catch(fail);
+          } }, 'Recalcular');
+          return h('tr', { class: c.enCurso ? 'live' : '' },
+            h('td', null, h('b', null, mesNombre(c.mes)), h('br'), nota, c.cambio ? h('div', { class: 'warn-t small' }, 'Cambiaron pedidos de este mes: ahora da ' + money(c.cambio.ganancia) + '. ', recalc) : null),
+            h('td', { class: 'r' }, c.pedidos), h('td', { class: 'r' }, money(c.cobrado)), h('td', { class: 'r' }, money(c.costos)), h('td', { class: 'r' }, h('b', null, money(c.ganancia))));
+        })));
+
+      add(main, [head, kpis,
+        h('section', { class: 'panel' }, h('h2', null, 'Ganancia por mes'), chart),
+        h('section', { class: 'panel' }, h('h2', null, 'Historial'), h('div', { class: 'tbl-wrap' }, tabla)),
+        h('p', { class: 'muted small' }, 'Cuando termina un mes, su ganancia se guarda sola en la pestaña "Cierres" de tu planilla (pasa la primera vez que abrís Pedidos o Ganancias en el mes nuevo). Ganancia = lo cobrado menos los costos cargados.')]);
+    }).catch(fail);
+  }
+
   /* ---------- productos ---------- */
   function productsView() {
     loading();
@@ -230,7 +445,7 @@
       render();
     }).catch(fail);
   }
- 
+
   function resizeImage(file) {
     return new Promise(function (resolve, reject) {
       var url = URL.createObjectURL(file), im = new Image();
@@ -244,7 +459,7 @@
       im.src = url;
     });
   }
- 
+
   function editView(id) {
     loading();
     load().then(function (d) {
@@ -329,7 +544,6 @@
             busy(e.target, true, 'Eliminando…');
             api('borrarProducto', { id: p.id }).then(function () { DATA = null; location.hash = '#productos'; setTimeout(function () { flash('Producto eliminado.'); }, 600); }).catch(fail);
           } }, 'Eliminar producto')));
-      function num(v) { v = String(v || '').replace(/[$\s]/g, ''); if (v.indexOf(',') >= 0) v = v.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, ''); return parseFloat(v) || 0; }
       form.addEventListener('submit', function (e) {
         e.preventDefault();
         var precio = num(f.precio.value), oferta = num(f.precio_oferta.value);
@@ -351,7 +565,7 @@
         h('div', { class: 'head-links' }, !isNew && p.publicado && h('a', { href: 'index.html#/p/' + encodeURIComponent(p.slug), target: '_blank', rel: 'noopener' }, 'Ver en la tienda ↗'), h('a', { href: '#productos' }, '← Volver'))), form]);
     }).catch(fail);
   }
- 
+
   /* ---------- categorías ---------- */
   function catsView() {
     loading();
@@ -385,7 +599,7 @@
             h('p', { class: 'muted small' }, 'Agregala, después apretá "Guardar cambios". Las categorías sin productos publicados no se muestran en la tienda. Si renombrás una, sus productos se actualizan solos.')))]);
     }).catch(fail);
   }
- 
+
   /* ---------- ajustes ---------- */
   function settingsView() {
     loading();
@@ -423,7 +637,7 @@
         h('p', { class: 'muted small' }, 'La contraseña del panel se cambia en el Apps Script (CLAVE_ADMIN) y después hay que volver a implementar.')]);
     }).catch(fail);
   }
- 
+
   /* ---------- router ---------- */
   function route() {
     if (!PASS || !API) return loginView();
@@ -437,6 +651,8 @@
     });
     if (parts[0] === 'productos') productsView();
     else if (parts[0] === 'producto') editView(parts[1] === 'nuevo' ? '' : parts.slice(1).join('/'));
+    else if (parts[0] === 'pedidos' || parts[0] === 'ventas') salesView(parts[1]);
+    else if (parts[0] === 'ganancias') profitView();
     else if (parts[0] === 'categorias') catsView();
     else if (parts[0] === 'ajustes') settingsView();
     else statsView();
@@ -444,4 +660,3 @@
   window.addEventListener('hashchange', route);
   route();
 })();
- 
